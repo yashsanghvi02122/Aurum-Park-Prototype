@@ -1,0 +1,1417 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>Aurum Park Admin</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --bg: #060606;
+      --panel: rgba(12, 12, 13, 0.92);
+      --panel2: rgba(20, 20, 21, 0.92);
+      --gold: #b69267;
+      --gold2: #d2b184;
+      --text: #ece3d8;
+      --muted: #b7a79b;
+      --soft: #8f8176;
+      --border: #2a221d;
+      --red: #e7a3a3;
+      --green: #a9d6b1;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(182, 146, 103, 0.13), transparent 30%),
+        radial-gradient(circle at 80% 0%, rgba(182, 146, 103, 0.08), transparent 28%),
+        linear-gradient(135deg, #050505, #101011 45%, #050505);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.2;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .page {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 34px 0 60px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .authShell {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .authCard {
+      width: min(460px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 32px;
+      padding: 28px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.42);
+    }
+
+    .kicker {
+      color: var(--gold);
+      font-size: 12px;
+      letter-spacing: 3px;
+      font-weight: 800;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(34px, 5vw, 54px);
+      line-height: 1;
+      font-weight: 500;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 30px;
+      font-weight: 500;
+    }
+
+    h3 {
+      margin: 0 0 8px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 24px;
+      font-weight: 500;
+    }
+
+    p {
+      color: var(--muted);
+      line-height: 1.55;
+      margin: 0;
+    }
+
+    .field {
+      margin-top: 14px;
+    }
+
+    label {
+      display: block;
+      color: var(--soft);
+      font-size: 12px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      font-weight: 800;
+    }
+
+    input {
+      width: 100%;
+      background: rgba(20,20,21,0.95);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 15px 16px;
+      color: var(--text);
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--gold);
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 18px;
+      padding: 14px 16px;
+      font-weight: 900;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btnGold {
+      background: var(--gold);
+      color: #070707;
+    }
+
+    .btnDark {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btnRed {
+      background: rgba(92, 34, 34, 0.58);
+      border: 1px solid rgba(231, 163, 163, 0.35);
+      color: #f0c8c8;
+    }
+
+    .btnGreen {
+      background: rgba(31, 82, 48, 0.48);
+      border: 1px solid rgba(169, 214, 177, 0.35);
+      color: #d6f2dc;
+    }
+
+    .btnFull {
+      width: 100%;
+      margin-top: 18px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .topActions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+    }
+
+    .stat {
+      grid-column: span 3;
+      background: rgba(12,12,13,0.82);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 18px;
+    }
+
+    .statNumber {
+      font-size: 42px;
+      font-weight: 950;
+      color: var(--text);
+      margin: 4px 0 4px;
+    }
+
+    .section {
+      margin-top: 24px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 14px 50px rgba(0,0,0,0.25);
+    }
+
+    .cardPriority {
+      border-color: var(--gold);
+      background: rgba(37,29,22,0.62);
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: 1.4fr 0.8fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .meta {
+      color: var(--soft);
+      font-size: 12px;
+      margin-top: 8px;
+      word-break: break-word;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 11px;
+      color: var(--muted);
+      background: rgba(20,20,21,0.8);
+      font-size: 12px;
+      font-weight: 800;
+      margin: 8px 8px 0 0;
+    }
+
+    .pillGold {
+      border-color: rgba(182,146,103,0.6);
+      color: var(--gold2);
+      background: rgba(37,29,22,0.65);
+    }
+
+    .pillGreen {
+      border-color: rgba(169,214,177,0.35);
+      color: var(--green);
+    }
+
+    .pillRed {
+      border-color: rgba(231,163,163,0.35);
+      color: var(--red);
+    }
+
+    .divider {
+      height: 1px;
+      background: #241e1a;
+      margin: 16px 0;
+    }
+
+    .empty {
+      background: rgba(12,12,13,0.66);
+      border: 1px dashed #342a23;
+      border-radius: 24px;
+      padding: 18px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .error {
+      margin-top: 12px;
+      color: var(--red);
+      line-height: 1.45;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 22px 0;
+    }
+
+    .tab {
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 11px 14px;
+      font-weight: 900;
+    }
+
+    .tab.active {
+      background: var(--gold);
+      color: #070707;
+      border-color: var(--gold);
+    }
+
+    .loading {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.18);
+      border-top-color: var(--gold);
+      border-radius: 999px;
+      animation: spin 0.9s linear infinite;
+      vertical-align: middle;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @media (max-width: 860px) {
+      .topbar {
+        display: block;
+      }
+
+      .topActions {
+        justify-content: flex-start;
+        margin-top: 16px;
+      }
+
+      .stat {
+        grid-column: span 6;
+      }
+
+      .split {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 540px) {
+      .stat {
+        grid-column: span 12;
+      }
+
+      .topActions .btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <section id="setupView" class="authShell hidden">
+    <div class="authCard">
+      <div class="kicker">AURUM PARK ADMIN</div>
+      <h1>Setup needed.</h1>
+      <p>Replace the placeholder Supabase anon key inside this file before using the admin portal.</p>
+    </div>
+  </section>
+
+  <section id="loginView" class="authShell hidden">
+    <div class="authCard">
+      <div class="kicker">AURUM PARK ADMIN</div>
+      <h1>Secure access.</h1>
+      <p>Sign in with your admin email and password.</p>
+
+      <div class="field">
+        <label>Email</label>
+        <input id="emailInput" type="email" placeholder="admin@email.com" />
+      </div>
+
+      <div class="field">
+        <label>Password</label>
+        <input id="passwordInput" type="password" placeholder="Password" />
+      </div>
+
+      <button id="loginButton" class="btn btnGold btnFull">Log in</button>
+      <div id="loginError" class="error"></div>
+    </div>
+  </section>
+
+  <section id="blockedView" class="authShell hidden">
+    <div class="authCard">
+      <div class="kicker">AURUM PARK ADMIN</div>
+      <h1>Access blocked.</h1>
+      <p>This account is signed in, but it is not listed as an Aurum Park admin.</p>
+      <button id="blockedLogoutButton" class="btn btnDark btnFull">Sign out</button>
+    </div>
+  </section>
+
+  <main id="dashboardView" class="page hidden">
+    <div class="topbar">
+      <div>
+        <div class="kicker">AURUM PARK ADMIN</div>
+        <h1>Operations console.</h1>
+        <p>Verify entry OTP, record final checkout with leaving OTP, and manage Pali Vintage spot status.</p>
+      </div>
+
+      <div class="topActions">
+        <button id="refreshButton" class="btn btnGold">Refresh dashboard</button>
+        <button id="logoutButton" class="btn btnDark">Sign out</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="stat">
+        <div class="kicker">Payments</div>
+        <div id="statPayments" class="statNumber">0</div>
+        <p>pending verification</p>
+      </div>
+
+      <div class="stat">
+        <div class="kicker">Approved</div>
+        <div id="statApprovedReservations" class="statNumber">0</div>
+        <p>waiting for arrival</p>
+      </div>
+
+      <div class="stat">
+        <div class="kicker">Active visits</div>
+        <div id="statArrived" class="statNumber">0</div>
+        <p>inside or still reserved</p>
+      </div>
+
+      <div class="stat">
+        <div class="kicker">Pali Vintage</div>
+        <div id="statSpots" class="statNumber">3</div>
+        <p>parking spots</p>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="payments">Payments</button>
+      <button class="tab" data-tab="reservations">Reservations</button>
+      <button class="tab" data-tab="logs">Parking logs</button>
+      <button class="tab" data-tab="spots">Spot status</button>
+    </div>
+
+    <section id="paymentsTab" class="section">
+      <h2>Pending payments</h2>
+      <div id="paymentsList"></div>
+    </section>
+
+    <section id="reservationsTab" class="section hidden">
+      <h2>Reservations</h2>
+      <p style="margin-bottom:16px;">
+        Entry requires the entry OTP. Final checkout requires the leaving OTP. Until final checkout, the assigned spot stays reserved for that customer.
+      </p>
+      <div id="reservationsList"></div>
+    </section>
+
+    <section id="logsTab" class="section hidden">
+      <h2>Parking logs</h2>
+      <div id="logsList"></div>
+    </section>
+
+    <section id="spotsTab" class="section hidden">
+      <h2>Pali Vintage spot status</h2>
+      <p style="margin-bottom:16px;">
+        Manual spot controls are for admin correction only. Normal flow should use the reservation buttons.
+      </p>
+      <div id="spotsList"></div>
+    </section>
+  </main>
+
+  <script>
+    const SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co";
+    const SUPABASE_ANON_KEY = `PASTE_YOUR_SUPABASE_ANON_KEY_HERE`;
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const state = {
+      user: null,
+      payments: [],
+      reservations: [],
+      logs: [],
+      spots: [],
+      membershipsByUser: {},
+      working: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const views = ["setupView", "loginView", "blockedView", "dashboardView"];
+
+    function showView(id) {
+      views.forEach((viewId) => $(viewId).classList.add("hidden"));
+      $(id).classList.remove("hidden");
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function firstItem(value) {
+      if (!value) return null;
+      if (Array.isArray(value)) return value[0] || null;
+      return value;
+    }
+
+    function formatDateTime(value) {
+      if (!value) return "Not recorded";
+
+      return new Date(value).toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+    }
+
+    function todayDate() {
+      const date = new Date();
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    function oneMonthFromToday() {
+      const date = new Date();
+      date.setMonth(date.getMonth() + 1);
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    function generateOtp() {
+      return String(Math.floor(100000 + Math.random() * 900000));
+    }
+
+    function isPremiumPlan(planName) {
+      const name = String(planName || "").toLowerCase();
+
+      return (
+        name.includes("priv") ||
+        name.includes("premium") ||
+        name.includes("elite") ||
+        name.includes("platinum") ||
+        name.includes("15000")
+      );
+    }
+
+    function planBadge(planName) {
+      if (!planName) {
+        return '<span class="pill">No active plan found</span>';
+      }
+
+      if (isPremiumPlan(planName)) {
+        return `<span class="pill pillGold">PRIORITY • ${escapeHtml(planName)}</span>`;
+      }
+
+      return `<span class="pill">${escapeHtml(planName)}</span>`;
+    }
+
+    function statusPill(status) {
+      if (status === "pending") return '<span class="pill pillGold">Pending approval</span>';
+      if (status === "approved") return '<span class="pill pillGreen">Approved</span>';
+      if (status === "arrived") return '<span class="pill pillGreen">Arrived / Reserved</span>';
+      if (status === "completed") return '<span class="pill">Completed</span>';
+      if (status === "rejected") return '<span class="pill pillRed">Rejected</span>';
+
+      return `<span class="pill">${escapeHtml(status)}</span>`;
+    }
+
+    async function boot() {
+      if (SUPABASE_ANON_KEY.includes("PASTE_YOUR_SUPABASE_ANON_KEY_HERE")) {
+        showView("setupView");
+        return;
+      }
+
+      const { data } = await sb.auth.getSession();
+
+      if (data.session?.user) {
+        await enterAdmin(data.session.user);
+      } else {
+        showView("loginView");
+      }
+    }
+
+    async function login() {
+      $("loginError").textContent = "";
+
+      const email = $("emailInput").value.trim().toLowerCase();
+      const password = $("passwordInput").value;
+
+      if (!email || !password) {
+        $("loginError").textContent = "Enter admin email and password.";
+        return;
+      }
+
+      $("loginButton").innerHTML = '<span class="loading"></span> Logging in...';
+
+      const { data, error } = await sb.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      $("loginButton").textContent = "Log in";
+
+      if (error) {
+        $("loginError").textContent = error.message;
+        return;
+      }
+
+      await enterAdmin(data.user);
+    }
+
+    async function enterAdmin(user) {
+      state.user = user;
+
+      const { data, error } = await sb
+        .from("admin_users")
+        .select("id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (error || !data) {
+        showView("blockedView");
+        return;
+      }
+
+      showView("dashboardView");
+      await refreshAll();
+    }
+
+    async function logout() {
+      await sb.auth.signOut();
+      state.user = null;
+      showView("loginView");
+    }
+
+    async function refreshAll() {
+      if (state.working) return;
+
+      state.working = true;
+      $("refreshButton").innerHTML = '<span class="loading"></span> Refreshing...';
+
+      await loadPayments();
+      await loadReservations();
+      await loadLogs();
+      await loadSpots();
+
+      renderAll();
+
+      $("refreshButton").textContent = "Refresh dashboard";
+      state.working = false;
+    }
+
+    async function loadPayments() {
+      const { data, error } = await sb
+        .from("payments")
+        .select("id, user_id, plan_name, amount, upi_reference, status, created_at")
+        .eq("status", "pending_verification")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        state.payments = [];
+        $("paymentsList").innerHTML = `<div class="empty">Payment load error: ${escapeHtml(error.message)}</div>`;
+        return;
+      }
+
+      state.payments = data || [];
+    }
+
+    async function loadReservations() {
+      const { data, error } = await sb
+        .from("reservations")
+        .select(`
+          id,
+          user_id,
+          car_id,
+          location_id,
+          slot_id,
+          reservation_date,
+          status,
+          otp,
+          exit_otp,
+          approved_at,
+          arrived_at,
+          exited_at,
+          created_at,
+          cars (
+            car_name,
+            plate_number
+          ),
+          parking_locations (
+            name,
+            address
+          ),
+          parking_slots (
+            slot_code,
+            slot_name,
+            status
+          )
+        `)
+        .in("status", ["pending", "approved", "arrived", "completed", "rejected"])
+        .order("created_at", { ascending: false })
+        .limit(80);
+
+      if (error) {
+        state.reservations = [];
+        $("reservationsList").innerHTML = `<div class="empty">Reservation load error: ${escapeHtml(error.message)}</div>`;
+        return;
+      }
+
+      state.reservations = data || [];
+
+      const userIds = [
+        ...new Set(
+          state.reservations
+            .map((item) => item.user_id)
+            .filter(Boolean)
+        ),
+      ];
+
+      if (userIds.length === 0) {
+        state.membershipsByUser = {};
+        return;
+      }
+
+      const { data: membershipData } = await sb
+        .from("memberships")
+        .select("user_id, plan_name, expiry_date, status, created_at")
+        .in("user_id", userIds)
+        .eq("status", "active")
+        .order("created_at", { ascending: false });
+
+      const map = {};
+
+      (membershipData || []).forEach((membership) => {
+        if (!map[membership.user_id]) {
+          map[membership.user_id] = membership;
+        }
+      });
+
+      state.membershipsByUser = map;
+    }
+
+    async function loadLogs() {
+      const { data, error } = await sb
+        .from("parking_logs")
+        .select(`
+          id,
+          user_id,
+          entry_time,
+          exit_time,
+          created_at,
+          cars (
+            car_name,
+            plate_number
+          ),
+          parking_locations (
+            name,
+            address
+          ),
+          reservations (
+            reservation_date
+          )
+        `)
+        .order("created_at", { ascending: false })
+        .limit(40);
+
+      if (error) {
+        state.logs = [];
+        $("logsList").innerHTML = `<div class="empty">Parking log load error: ${escapeHtml(error.message)}</div>`;
+        return;
+      }
+
+      state.logs = data || [];
+    }
+
+    async function loadSpots() {
+      const { data, error } = await sb
+        .from("parking_slots")
+        .select(`
+          id,
+          slot_name,
+          slot_code,
+          slot_type,
+          is_ev,
+          is_active,
+          status,
+          parking_locations (
+            name
+          )
+        `)
+        .order("slot_code", { ascending: true });
+
+      if (error) {
+        state.spots = [];
+        $("spotsList").innerHTML = `<div class="empty">Spot load error: ${escapeHtml(error.message)}</div>`;
+        return;
+      }
+
+      state.spots = (data || []).filter((spot) => {
+        const location = firstItem(spot.parking_locations);
+        return location?.name === "Pali Vintage";
+      });
+    }
+
+    function sortReservations(reservations) {
+      const statusRank = {
+        pending: 0,
+        approved: 1,
+        arrived: 2,
+        rejected: 3,
+        completed: 4,
+      };
+
+      return [...reservations].sort((a, b) => {
+        const aStatus = statusRank[a.status] ?? 99;
+        const bStatus = statusRank[b.status] ?? 99;
+
+        if (aStatus !== bStatus) return aStatus - bStatus;
+
+        const aPlan = state.membershipsByUser[a.user_id]?.plan_name;
+        const bPlan = state.membershipsByUser[b.user_id]?.plan_name;
+
+        const aPremium = isPremiumPlan(aPlan) ? 0 : 1;
+        const bPremium = isPremiumPlan(bPlan) ? 0 : 1;
+
+        if (aPremium !== bPremium) return aPremium - bPremium;
+
+        return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      });
+    }
+
+    function renderAll() {
+      $("statPayments").textContent = state.payments.length;
+      $("statApprovedReservations").textContent = state.reservations.filter((r) => r.status === "approved").length;
+      $("statArrived").textContent = state.reservations.filter((r) => r.status === "arrived").length;
+      $("statSpots").textContent = state.spots.length || 3;
+
+      renderPayments();
+      renderReservations();
+      renderLogs();
+      renderSpots();
+      bindActionButtons();
+    }
+
+    function renderPayments() {
+      if (state.payments.length === 0) {
+        $("paymentsList").innerHTML = `
+          <div class="empty">
+            No pending payments. New UPI reference submissions will appear here.
+          </div>
+        `;
+        return;
+      }
+
+      $("paymentsList").innerHTML = state.payments.map((payment) => `
+        <article class="card">
+          <div class="split">
+            <div>
+              <div class="kicker">Payment verification</div>
+              <h3>${escapeHtml(payment.plan_name)}</h3>
+              <p>Amount: ₹${escapeHtml(payment.amount)}</p>
+              <p>UPI reference: ${escapeHtml(payment.upi_reference || "Not provided")}</p>
+              <p>Submitted: ${escapeHtml(formatDateTime(payment.created_at))}</p>
+              <div class="meta">User ID: ${escapeHtml(payment.user_id)}</div>
+            </div>
+
+            <div>
+              <button class="btn btnGold btnFull" data-action="verify-payment" data-id="${escapeHtml(payment.id)}">
+                Verify payment
+              </button>
+            </div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function renderReservations() {
+      if (state.reservations.length === 0) {
+        $("reservationsList").innerHTML = `
+          <div class="empty">
+            No reservations yet. Auto-approved reservations will appear here.
+          </div>
+        `;
+        return;
+      }
+
+      const sorted = sortReservations(state.reservations);
+
+      $("reservationsList").innerHTML = sorted.map((reservation) => {
+        const car = firstItem(reservation.cars);
+        const location = firstItem(reservation.parking_locations);
+        const slot = firstItem(reservation.parking_slots);
+        const membership = state.membershipsByUser[reservation.user_id];
+        const premium = isPremiumPlan(membership?.plan_name);
+        const slotCode = slot?.slot_code || slot?.slot_name || "No spot assigned";
+
+        return `
+          <article class="card ${premium && reservation.status === "approved" ? "cardPriority" : ""}">
+            <div class="split">
+              <div>
+                <div class="kicker">${premium ? "Priority reservation" : "Reservation"}</div>
+                <h3>${escapeHtml(location?.name || "Pali Vintage")}</h3>
+
+                <div>
+                  ${statusPill(reservation.status)}
+                  ${planBadge(membership?.plan_name)}
+                  <span class="pill pillGold">Spot: ${escapeHtml(slotCode)}</span>
+                </div>
+
+                <div class="divider"></div>
+
+                <p>Date: ${escapeHtml(reservation.reservation_date)}</p>
+                <p>Car: ${car ? `${escapeHtml(car.car_name)} • ${escapeHtml(car.plate_number)}` : "Not recorded"}</p>
+                <p>Requested: ${escapeHtml(formatDateTime(reservation.created_at))}</p>
+
+                ${reservation.otp ? `<p style="margin-top:10px;">Entry OTP: <strong style="font-size:24px; letter-spacing:3px;">${escapeHtml(reservation.otp)}</strong></p>` : ""}
+                ${reservation.exit_otp ? `<p>Leaving OTP: <strong style="font-size:24px; letter-spacing:3px;">${escapeHtml(reservation.exit_otp)}</strong></p>` : ""}
+
+                ${reservation.arrived_at ? `<p>Arrived: ${escapeHtml(formatDateTime(reservation.arrived_at))}</p>` : ""}
+                ${reservation.exited_at ? `<p>Final exit: ${escapeHtml(formatDateTime(reservation.exited_at))}</p>` : ""}
+
+                <div class="meta">User ID: ${escapeHtml(reservation.user_id)}</div>
+              </div>
+
+              <div>
+                ${reservation.status === "pending" ? `
+                  <button class="btn btnGold btnFull" data-action="approve-reservation" data-id="${escapeHtml(reservation.id)}">
+                    Approve + generate OTPs
+                  </button>
+                  <button class="btn btnRed btnFull" data-action="reject-reservation" data-id="${escapeHtml(reservation.id)}">
+                    Reject
+                  </button>
+                ` : ""}
+
+                ${reservation.status === "approved" ? `
+                  <button class="btn btnGreen btnFull" data-action="mark-arrived" data-id="${escapeHtml(reservation.id)}">
+                    Verify entry OTP + mark arrived
+                  </button>
+                ` : ""}
+
+                ${reservation.status === "arrived" ? `
+                  <button class="btn btnGold btnFull" data-action="mark-exited" data-id="${escapeHtml(reservation.id)}">
+                    Verify leaving OTP + final checkout
+                  </button>
+                ` : ""}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderLogs() {
+      if (state.logs.length === 0) {
+        $("logsList").innerHTML = `
+          <div class="empty">
+            No completed parking logs yet.
+          </div>
+        `;
+        return;
+      }
+
+      $("logsList").innerHTML = state.logs.map((log) => {
+        const car = firstItem(log.cars);
+        const location = firstItem(log.parking_locations);
+        const reservation = firstItem(log.reservations);
+
+        return `
+          <article class="card">
+            <div class="kicker">Completed visit</div>
+            <h3>${escapeHtml(location?.name || "Pali Vintage")}</h3>
+            <p>${escapeHtml(location?.address || "20th Road, Bandra West, Mumbai")}</p>
+
+            <div class="divider"></div>
+
+            <p>Reservation date: ${escapeHtml(reservation?.reservation_date || "Not recorded")}</p>
+            <p>Car: ${car ? `${escapeHtml(car.car_name)} • ${escapeHtml(car.plate_number)}` : "Not recorded"}</p>
+            <p>Entry: ${escapeHtml(formatDateTime(log.entry_time))}</p>
+            <p>Final exit: ${escapeHtml(formatDateTime(log.exit_time))}</p>
+            <p>Created: ${escapeHtml(formatDateTime(log.created_at))}</p>
+
+            <div class="meta">User ID: ${escapeHtml(log.user_id)}</div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderSpots() {
+      if (state.spots.length === 0) {
+        $("spotsList").innerHTML = `
+          <div class="empty">
+            No Pali Vintage spots found. Check the parking_slots table in Supabase.
+          </div>
+        `;
+        return;
+      }
+
+      $("spotsList").innerHTML = state.spots.map((spot) => {
+        const status = spot.status || "available";
+
+        const statusClass =
+          status === "available"
+            ? "pillGreen"
+            : status === "occupied"
+              ? "pillRed"
+              : "pillGold";
+
+        return `
+          <article class="card">
+            <div class="split">
+              <div>
+                <div class="kicker">Parking spot</div>
+                <h3>${escapeHtml(spot.slot_code || spot.slot_name || "Unnamed spot")}</h3>
+                <span class="pill ${statusClass}">${escapeHtml(status)}</span>
+                <span class="pill">${escapeHtml(spot.slot_type || "standard")}</span>
+                ${spot.is_ev ? '<span class="pill pillGold">EV</span>' : ""}
+                ${spot.is_active ? '<span class="pill pillGreen">Active</span>' : '<span class="pill pillRed">Inactive</span>'}
+                <p style="margin-top:12px;">If a customer has arrived, keep this spot occupied/reserved until leaving OTP final checkout.</p>
+              </div>
+
+              <div>
+                <button class="btn btnGreen btnFull" data-action="spot-available" data-id="${escapeHtml(spot.id)}">
+                  Mark available
+                </button>
+                <button class="btn btnRed btnFull" data-action="spot-occupied" data-id="${escapeHtml(spot.id)}">
+                  Mark occupied/reserved
+                </button>
+                <button class="btn btnDark btnFull" data-action="spot-maintenance" data-id="${escapeHtml(spot.id)}">
+                  Maintenance
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function bindActionButtons() {
+      document.querySelectorAll("[data-action]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          const action = button.dataset.action;
+          const id = button.dataset.id;
+
+          if (action === "verify-payment") await verifyPayment(id);
+          if (action === "approve-reservation") await approveReservation(id);
+          if (action === "reject-reservation") await rejectReservation(id);
+          if (action === "mark-arrived") await markArrived(id);
+          if (action === "mark-exited") await markExited(id);
+          if (action === "spot-available") await updateSpotStatus(id, "available");
+          if (action === "spot-occupied") await updateSpotStatus(id, "occupied");
+          if (action === "spot-maintenance") await updateSpotStatus(id, "maintenance");
+        });
+      });
+    }
+
+    async function insertNotification(userId, title, body) {
+      const { error } = await sb.from("notifications").insert({
+        user_id: userId,
+        title,
+        body,
+        read: false,
+      });
+
+      if (error) throw error;
+    }
+
+    async function verifyPayment(id) {
+      const payment = state.payments.find((item) => item.id === id);
+      if (!payment) return;
+
+      const ok = confirm(
+        `Verify payment for ${payment.plan_name}?\nReference: ${payment.upi_reference || "Not provided"}`
+      );
+
+      if (!ok) return;
+
+      const startDate = todayDate();
+      const expiryDate = oneMonthFromToday();
+
+      const { error: paymentError } = await sb
+        .from("payments")
+        .update({
+          status: "verified",
+          verified_at: new Date().toISOString(),
+        })
+        .eq("id", payment.id);
+
+      if (paymentError) {
+        alert(paymentError.message);
+        return;
+      }
+
+      const { error: membershipError } = await sb.from("memberships").insert({
+        user_id: payment.user_id,
+        plan_name: payment.plan_name,
+        start_date: startDate,
+        expiry_date: expiryDate,
+        status: "active",
+        payment_id: payment.id,
+      });
+
+      if (membershipError) {
+        alert(membershipError.message);
+        return;
+      }
+
+      try {
+        await insertNotification(
+          payment.user_id,
+          "Membership activated",
+          `Your ${payment.plan_name} membership is active until ${expiryDate}.`
+        );
+      } catch (error) {
+        alert(error.message);
+        return;
+      }
+
+      alert("Payment verified and membership activated.");
+      await refreshAll();
+    }
+
+    async function approveReservation(id) {
+      const reservation = state.reservations.find((item) => item.id === id);
+      if (!reservation) return;
+
+      const entryOtp = generateOtp();
+      const leavingOtp = generateOtp();
+
+      const { error } = await sb
+        .from("reservations")
+        .update({
+          status: "approved",
+          otp: entryOtp,
+          exit_otp: leavingOtp,
+          approved_at: new Date().toISOString(),
+        })
+        .eq("id", reservation.id);
+
+      if (error) {
+        alert(error.message);
+        return;
+      }
+
+      try {
+        await insertNotification(
+          reservation.user_id,
+          "Reservation approved",
+          `Your Pali Vintage reservation for ${reservation.reservation_date} was approved. Entry OTP: ${entryOtp}. Leaving OTP: ${leavingOtp}.`
+        );
+      } catch (notificationError) {
+        alert(notificationError.message);
+        return;
+      }
+
+      alert(`Reservation approved.\nEntry OTP: ${entryOtp}\nLeaving OTP: ${leavingOtp}`);
+      await refreshAll();
+    }
+
+    async function rejectReservation(id) {
+      const reservation = state.reservations.find((item) => item.id === id);
+      if (!reservation) return;
+
+      const ok = confirm(`Reject reservation for ${reservation.reservation_date}?`);
+      if (!ok) return;
+
+      const { error } = await sb
+        .from("reservations")
+        .update({
+          status: "rejected",
+        })
+        .eq("id", reservation.id);
+
+      if (error) {
+        alert(error.message);
+        return;
+      }
+
+      try {
+        await insertNotification(
+          reservation.user_id,
+          "Reservation rejected",
+          `Your Pali Vintage reservation for ${reservation.reservation_date} was not approved.`
+        );
+      } catch (notificationError) {
+        alert(notificationError.message);
+        return;
+      }
+
+      alert("Reservation rejected.");
+      await refreshAll();
+    }
+
+    async function markArrived(id) {
+      const reservation = state.reservations.find((item) => item.id === id);
+      if (!reservation) return;
+
+      const enteredOtp = prompt("Enter the customer's ENTRY OTP:");
+
+      if (!enteredOtp) return;
+
+      if (enteredOtp.trim() !== String(reservation.otp || "").trim()) {
+        alert("Wrong entry OTP. Do not mark arrival.");
+        return;
+      }
+
+      const now = new Date().toISOString();
+
+      const { error: reservationError } = await sb
+        .from("reservations")
+        .update({
+          status: "arrived",
+          arrived_at: now,
+        })
+        .eq("id", reservation.id);
+
+      if (reservationError) {
+        alert(reservationError.message);
+        return;
+      }
+
+      if (reservation.slot_id) {
+        const { error: spotError } = await sb
+          .from("parking_slots")
+          .update({
+            status: "occupied",
+          })
+          .eq("id", reservation.slot_id);
+
+        if (spotError) {
+          alert(spotError.message);
+          return;
+        }
+      }
+
+      try {
+        const slot = firstItem(reservation.parking_slots);
+        const slotCode = slot?.slot_code || slot?.slot_name || "your assigned spot";
+
+        await insertNotification(
+          reservation.user_id,
+          "Arrival recorded",
+          `Your entry OTP was verified. Your arrival at Pali Vintage was recorded for ${reservation.reservation_date}. Spot ${slotCode} is reserved until final checkout.`
+        );
+      } catch (notificationError) {
+        alert(notificationError.message);
+        return;
+      }
+
+      alert("Entry OTP verified. Arrival marked and assigned spot reserved.");
+      await refreshAll();
+    }
+
+    async function markExited(id) {
+      const reservation = state.reservations.find((item) => item.id === id);
+      if (!reservation) return;
+
+      const enteredOtp = prompt("Enter the customer's LEAVING OTP for final checkout:");
+
+      if (!enteredOtp) return;
+
+      if (enteredOtp.trim() !== String(reservation.exit_otp || "").trim()) {
+        alert("Wrong leaving OTP. Do not complete checkout.");
+        return;
+      }
+
+      const ok = confirm(
+        "Confirm final checkout?\n\nOnly do this if the customer is done parking for the day. This will create the final parking log and free the spot."
+      );
+
+      if (!ok) return;
+
+      const now = new Date().toISOString();
+
+      const { error: reservationError } = await sb
+        .from("reservations")
+        .update({
+          status: "completed",
+          exited_at: now,
+        })
+        .eq("id", reservation.id);
+
+      if (reservationError) {
+        alert(reservationError.message);
+        return;
+      }
+
+      const { error: logError } = await sb.from("parking_logs").insert({
+        reservation_id: reservation.id,
+        user_id: reservation.user_id,
+        car_id: reservation.car_id,
+        location_id: reservation.location_id,
+        entry_time: reservation.arrived_at,
+        exit_time: now,
+      });
+
+      if (logError) {
+        alert(logError.message);
+        return;
+      }
+
+      if (reservation.slot_id) {
+        const { error: spotError } = await sb
+          .from("parking_slots")
+          .update({
+            status: "available",
+          })
+          .eq("id", reservation.slot_id);
+
+        if (spotError) {
+          alert(spotError.message);
+          return;
+        }
+      }
+
+      try {
+        const slot = firstItem(reservation.parking_slots);
+        const slotCode = slot?.slot_code || slot?.slot_name || "your assigned spot";
+
+        await insertNotification(
+          reservation.user_id,
+          "Final checkout completed",
+          `Your leaving OTP was verified. Your Pali Vintage visit for ${reservation.reservation_date} has been completed. Spot ${slotCode} is now released.`
+        );
+      } catch (notificationError) {
+        alert(notificationError.message);
+        return;
+      }
+
+      alert("Leaving OTP verified. Final checkout completed, log created, and spot released.");
+      await refreshAll();
+    }
+
+    async function updateSpotStatus(id, status) {
+      const { error } = await sb
+        .from("parking_slots")
+        .update({
+          status,
+        })
+        .eq("id", id);
+
+      if (error) {
+        alert(error.message);
+        return;
+      }
+
+      await refreshAll();
+    }
+
+    document.querySelectorAll(".tab").forEach((button) => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((tab) => {
+          tab.classList.remove("active");
+        });
+
+        button.classList.add("active");
+
+        const tab = button.dataset.tab;
+
+        $("paymentsTab").classList.toggle("hidden", tab !== "payments");
+        $("reservationsTab").classList.toggle("hidden", tab !== "reservations");
+        $("logsTab").classList.toggle("hidden", tab !== "logs");
+        $("spotsTab").classList.toggle("hidden", tab !== "spots");
+      });
+    });
+
+    $("loginButton").addEventListener("click", login);
+
+    $("passwordInput").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        login();
+      }
+    });
+
+    $("logoutButton").addEventListener("click", logout);
+    $("blockedLogoutButton").addEventListener("click", logout);
+    $("refreshButton").addEventListener("click", refreshAll);
+
+    boot();
+  </script>
+</body>
+</html>

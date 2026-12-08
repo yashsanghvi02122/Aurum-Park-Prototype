@@ -1,0 +1,62 @@
+# Development guide and continuation plan
+
+## History and evidence
+The project evolved from a basic Expo template and static pilot UI to a connected iOS-oriented app and separate browser admin. Earlier projects parking-mobile, parking-mobile56 and parking-mobile-old were superseded by parking-app-sdk54. The current package contains the latter only. A historical Git checkpoint was reported committed as `Add car selector car pass and multi-day booking polish`; the later contact/time work was not confirmed committed. Git history is not included. Start a new private repository or use the owner's existing authorized repository; review secrets before committing. Preserve originals and work on a branch.
+
+| Milestone | Status / evidence |
+|---|---|
+| Signup, email/password login, persistent session | Implemented; reported tested previously |
+| Manual UPI reference submission, admin verification, membership activation | Implemented; reported tested, no gateway integration |
+| Vehicle make/model selector, one-car rule and extra-car purchase | Implemented; earlier car-pass flow reported tested, server bypass still possible |
+| Single- and multi-day auto-approval, automatic spot assignment | Implemented, prior user tests with multiple accounts; concurrent/fully-booked behavior not comprehensively tested |
+| Entry OTP, separate leaving OTP, slot occupancy and final release, logs | Implemented and prior workflow reported tested including next-day checkout; server enforcement incomplete |
+| Required primary and secondary contacts, expected arrival/leaving selectors | Latest mobile source and live schema present; contact profile save/booking reported tested, reservation snapshots not verified and RLS issue confirmed |
+| Admin contacts and times | Included in latest available web build, deployed parity not verified; static call hints only |
+| Cancel before arrival, guard-only access, alerts, payment gateway, sensors, App Store | Not complete |
+
+## Screen and API map
+- `app/auth.tsx`: signup/login with email and password; metadata name/phone; trigger creates profiles. `AuthGate.tsx` uses saved session and redirects.
+- `app/index.tsx`: home, latest membership summary, location and Lounge access. `branch.tsx` and `map.tsx`: static pilot info, map animation and external directions.
+- `app/account.tsx`: profile contact upsert, membership, saved cars, `add_car_with_limit`, completed logs, sign-out. `membership.tsx`: plan choice, UPI deep link and manual reference submission to payments.
+- `app/reserve.tsx`: client calendar, date range and availability from slots/reservations, selected vehicle and estimated times. Calls `create_auto_approved_reservation` then attempts a separate reservations UPDATE for time/contact snapshot; success alert and navigation to reservations.
+- `app/reservations.tsx`: reads own reservation data; shows entry OTP for approved, leaving OTP for arrived; date display bug and missing time fields remain.
+- `app/lounge.tsx`: in-app notifications and recent logs, refresh; not a push notification service.
+- `app/admin.tsx`: obsolete mobile admin console with outdated writes and payment verification; remove or disable route after reviewing in staging. Do not use it for operations.
+- `Admin-Website/index.html`: Supabase login, admin_users check, pending payments via verify_pending_payment RPC, reservation list and entry-date lock in browser, OTP entry/exit, logs, manual spot status, contact/time display. Arrival/checkout still separate client writes, not atomic server operations. No guard-only privileges.
+
+## Intended operating rules
+A customer signs up, purchases membership, submits payment reference, waits for staff verification, saves contact details and a vehicle, then selects inclusive dates. A single spot must cover the entire requested range. One overlapping booking per member (including extra car holders); spot assigned automatically when availability permits. Use Mumbai local time (Asia/Kolkata). Entry OTP is for initial arrival, leaving OTP for permanent checkout; temporary exit/reentry must not release the reservation. A single-day reservation for Aug 17 means arrival and departure expected on Aug 17; normal departure by end of that date (before midnight at start of Aug 18), NOT the entire next day. Late exit e.g. 1 AM next morning may be coordinated by staff, not guaranteed included. Keep the spot occupied until actual final checkout and coordinate conflicts with later bookings. Expected times are estimates, not automatic cancellation deadlines. For a range, arrival is on first date and expected leaving on last date. Capture explicit dates/offsets for overnight exceptions. Late arrival: contact member then backup contact if needed; log outcome and revised estimate, no automatic immediate cancellation. Late checkout: call, coordinate, retain spot until physically released. Cancellation allowed before verified arrival only; no separate booking fee to refund; membership terms and legally applicable refund requirements still need review.
+
+## Prioritized issues (P0 = release blocker)
+
+| Priority | Finding | Required fix |
+|---|---|---|
+| P0 | Confirmed RLS only allows reservation UPDATE for admins. Mobile booking's post-RPC contact/time update may affect zero rows silently. | Move contact snapshot and expected dates/times into same authorized transactional booking RPC, validate profile server-side; return explicit result. Do not grant broad member reservation UPDATE. |
+| P0 | Confirmed own-reservations SELECT means calendar does not see other customers' bookings. | Privacy-safe server availability endpoint returning aggregate counts only, supporting ranges; never expose other users' OTPs or contacts. |
+| P0 | Confirmed direct reservation INSERT, car ALL, payment INSERT ownership policies permit bypass of intended RPC checks if grants allow (observed broad grants). | Restrict direct writes, validate fields and ownership through narrow RPCs, enforce membership, payment status/prices, and car allowance. Audit privileges and test malicious requests from member sessions. |
+| P0 | Booking advisory lock keyed by exact range; overlapping ranges with different keys can race. Duplicate check precedes lock. | Serialize per location and user as appropriate; enforce database overlap constraints/transactional allocation and handle race errors. |
+| P0 | Slot allocation ignores overdue arrived bookings outside date range and only excludes maintenance status. | Keep real occupancy separate from calendar bookings; block admission and coordinate reallocation if still occupied, prevent release before valid checkout. |
+| P0 | Entry date lock and OTP checks are browser-side; multi-write entry/exit can leave inconsistent state. Legacy admin route bypasses OTP. | Server-side authorized entry/exit RPC with state transition, time/date checks, cryptographically generated OTPs, attempts/rate limits, atomic log/slot/notification updates, audit trail and idempotency. Remove legacy route. |
+| P0 | Booking RPC checks membership valid today but not requested date/window, location active, or contact completeness. Server uses current_date rather than explicit IST. | Decide policy on booking after membership expiry; enforce plan horizon and date/time in IST server-side. Validate dates, car entitlement and active location. |
+| P0 | All six public functions SECURITY DEFINER with broad execute ACL; broad grants on all tables. Admin role field not used to distinguish guard. | Review least privilege, function ownership/search_path, restricted execute, roles and building scope; run security advisors and RLS tests. |
+| P0 | Payment verification relies on user-submitted plan/amount and manual bank check, no unique/idempotent transaction proof; multiple active memberships possible. | Server catalog pricing, unique verified reference/provider ID, proper membership lifecycle and gateway signature/webhook reconciliation. |
+| P1 | Date wording says exit by next date without time; expected arrival/leaving absent in existing reservation screen; Lounge notification repeats same date for single-day. | Format inclusive date correctly, display expected start/end day with time, normal departure end of last date; clarify grace is by arrangement. Update notification text and log ranges. |
+| P1 | Time choices 06–02 omit 03–05, and same-day arrival/departure order not validated. TIME columns cannot represent next-day offset. | Use explicit date/time or timestamp with IST semantics, chronological validation, operational exceptions and edit tracking. |
+| P1 | Follow-up fields exist but no automatic overdue engine; admin displays static call hints. | Implement delayed-arrival and overdue-checkout queues, update contact outcome, revised estimates, notes, permission/audit history; add scheduled alerts if needed. |
+| P1 | No cancellation flow, secondary-contact consent, confirmed profile phone onboarding, support/privacy/terms pages. | Add pre-arrival cancellation RPC, contact validation and consent, support and privacy workflows. |
+| P1 | Fixed Pali Vintage names/addresses and mocked location/map. | Dynamic building/slot selection, per-building inventory and admin scope; real location discovery if desired. |
+| P1 | Car pass described as one-time but new membership resets allowed_cars=1; direct car count race possible. | Define permanent or period-scoped entitlement, enforce count atomically and make renewal behavior consistent. |
+| P2 | No real push/email, sensor integration, release branding or store build. | Complete after core security and operational pilot tests. |
+
+## Suggested test plan (staging only)
+Use synthetic test users and three spaces. Verify signup, session restore and sign-out; non-admin cannot read admin data; no direct booking/payment/car bypass. Verify membership payment and repeated verification; extra pass saves a second car but not concurrent booking; renewal rules. Book one day and multiple days; two concurrent overlapping ranges must not get same space. Fill three spaces with three accounts, fourth cannot book, calendar shows full; check cancellation/release. Try different dates and out-of-window requests. Try wrong OTP, correct OTP before start date, expired booking, duplicate checkout, non-admin admin RPC, guard on another building. Verify arrival and leaving contact snapshots persist and correct display, late checkout and subsequent booking conflict, one log per visit and correct IST timestamps. Test actual device lifecycle, network failure/retry, and stale calendar. Confirm no OTP/customer records visible across unrelated accounts. Test payment webhook failure/replay once implemented. Document test evidence and retest before release.
+
+## Roadmap after P0 fixes
+1. Establish private Git repository, staging DB and regression tests. Reconcile exact Cloudflare deployed artifact and migration history with owner. Complete security and booking fixes, then date display and cancellation.
+2. Build scoped guard console: only assigned building's relevant operational reservations and contact follow-up, entry/exit verification and logs; no payment or membership financial management. Add staff roles, MFA, audit log.
+3. Dynamic buildings and capacity management; pilot Pali Vintage and operational handoff, support pages, consent/privacy, legal review and parking terms. Sensor data remains future optional work, not a live hardware system.
+4. Payment gateway integration for real UPI via server/Edge Functions, verified webhooks, idempotency, receipts, server pricing and reconciliation. Push notifications and transactional email logs; support escalation.
+5. Apple developer account, EAS/iOS build configuration, unique bundle ID, signing, branded icons/splash, TestFlight and device QA, privacy disclosures, account deletion, support URLs and current App Store rules. Confirm parking as real-world service under applicable rules at submission. Do not assume App Store approval. Pilot launch only after operational and security sign-off.
+
+## Handover boundaries
+This is a historical project snapshot plus current read-only schema inspection. No live changes, no runtime validation, no actual payment processing, no production deployment, no personal customer data, no credentials. The recipient should contact the owner for authorized staging credentials, repository access, Cloudflare account and project settings, provider accounts and final commercial decisions.
